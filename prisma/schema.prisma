@@ -1,0 +1,239 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  ADMIN_GUDANG
+  KASIR
+}
+
+enum ProductKind {
+  RAW_MATERIAL // Bahan baku
+  SEMI_FINISHED // Bahan setengah jadi
+  SUPPORTING // Bahan pendukung
+  PACKAGING // Kemasan
+  FINISHED_GOOD // Produk jadi (dijual)
+}
+
+enum MovementType {
+  PURCHASE_IN
+  PRODUCTION_OUT
+  PRODUCTION_IN
+  PRODUCTION_WASTE
+  SALE_OUT
+  SALE_VOID_IN
+  WASTE
+  ADJUSTMENT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  username     String   @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean  @default(true)
+  // Izin tambahan yang diberikan Owner
+  canEditRecipes  Boolean @default(false)
+  canVoidSales    Boolean @default(false)
+  canViewHistory  Boolean @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  stockMovements StockMovement[]
+  auditLogs      AuditLog[]
+  purchases Purchase[]
+
+  @@map("users")
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  products Product[]
+
+  @@map("categories")
+}
+
+model Unit {
+  id     String @id @default(cuid())
+  name   String @unique // Kg, Liter, Dus, Sak, ...
+  symbol String
+
+  baseProducts   Product[]        @relation("BaseUnit")
+  fromConversion UnitConversion[]
+  purchaseItems PurchaseItem[]
+
+  @@map("units")
+}
+
+model Product {
+  id           String      @id @default(cuid())
+  sku          String      @unique
+  name         String
+  kind         ProductKind
+  categoryId   String?
+  baseUnitId   String
+  // Harga dalam Rupiah bulat
+  purchasePrice Int         @default(0)
+  sellingPrice  Int?
+  minStock     Decimal     @default(0) @db.Decimal(14, 3)
+  imageUrl     String?
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  category    Category?        @relation(fields: [categoryId], references: [id])
+  baseUnit    Unit             @relation("BaseUnit", fields: [baseUnitId], references: [id])
+  conversions UnitConversion[]
+  balances    StockBalance[]
+  movements   StockMovement[]
+  purchaseItems PurchaseItem[]
+
+  @@index([kind])
+  @@index([isActive])
+  @@map("products")
+}
+
+model UnitConversion {
+  id        String  @id @default(cuid())
+  productId String
+  unitId    String // satuan beli (Dus, Sak, ...)
+  // 1 satuan beli = factor satuan dasar
+  factor    Decimal @db.Decimal(14, 3)
+
+  product Product @relation(fields: [productId], references: [id])
+  unit    Unit    @relation(fields: [unitId], references: [id])
+
+  @@unique([productId, unitId])
+  @@map("unit_conversions")
+}
+
+model Warehouse {
+  id       String  @id @default(cuid())
+  name     String  @unique // v1: hanya "Gudang Utama"
+  isActive Boolean @default(true)
+
+  balances  StockBalance[]
+  movements StockMovement[]
+
+  @@map("warehouses")
+}
+
+model StockBalance {
+  id          String   @id @default(cuid())
+  productId   String
+  warehouseId String
+  quantity    Decimal  @default(0) @db.Decimal(14, 3)
+  // HPP rata-rata bergerak per satuan dasar
+  avgCost     Decimal  @default(0) @db.Decimal(18, 6)
+  updatedAt   DateTime @updatedAt
+
+  product   Product   @relation(fields: [productId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@unique([productId, warehouseId])
+  @@index([warehouseId])
+  @@map("stock_balances")
+}
+
+model StockMovement {
+  id          String       @id @default(cuid())
+  productId   String
+  warehouseId String
+  type        MovementType
+  // Positif = masuk, negatif = keluar (satuan dasar)
+  quantity    Decimal      @db.Decimal(14, 3)
+  unitCost    Decimal      @default(0) @db.Decimal(18, 6)
+  refType     String?
+  refId       String?
+  note        String?
+  createdById String
+  createdAt   DateTime     @default(now())
+
+  product   Product   @relation(fields: [productId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  createdBy User      @relation(fields: [createdById], references: [id])
+
+  @@index([productId, createdAt])
+  @@index([warehouseId])
+  @@index([type])
+  @@index([refType, refId])
+  @@map("stock_movements")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String?
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  purchases Purchase[]
+
+  @@map("suppliers")
+}
+
+model Purchase {
+  id             String   @id @default(cuid())
+  supplierId     String
+  date           DateTime
+  note           String?
+  totalCost      Int
+  idempotencyKey String   @unique
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  supplier  Supplier       @relation(fields: [supplierId], references: [id])
+  createdBy User           @relation(fields: [createdById], references: [id])
+  items     PurchaseItem[]
+
+  @@index([date])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id           String  @id @default(cuid())
+  purchaseId   String
+  productId    String
+  unitId       String
+  // Jumlah dalam satuan beli, dan hasil konversinya ke satuan dasar
+  quantity     Decimal @db.Decimal(14, 3)
+  baseQuantity Decimal @db.Decimal(14, 3)
+  // Harga per satuan beli dan total baris (Rupiah bulat)
+  unitPrice    Int
+  totalPrice   Int
+  costPerBase  Decimal @db.Decimal(18, 6)
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id])
+  product  Product  @relation(fields: [productId], references: [id])
+  unit     Unit     @relation(fields: [unitId], references: [id])
+
+  @@index([productId])
+  @@map("purchase_items")
+}
