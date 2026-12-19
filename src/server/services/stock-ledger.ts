@@ -16,8 +16,30 @@ export type MovementTypeName =
 
 type LockedBalance = { quantity: unknown; avgCost: unknown };
 
+/** Pastikan baris saldo ada, lalu kunci agar transaksi bersamaan tidak saling menimpa. */
+async function lockBalance(tx: Tx, productId: string, warehouseId: string) {
+  const key = { productId_warehouseId: { productId, warehouseId } };
+
+  await tx.stockBalance.upsert({
+    where: key,
+    update: {},
+    create: { productId, warehouseId },
+  });
+
+  const rows = await tx.$queryRaw<LockedBalance[]>`
+    SELECT quantity, "avgCost" FROM stock_balances
+    WHERE "productId" = ${productId} AND "warehouseId" = ${warehouseId}
+    FOR UPDATE`;
+
+  return {
+    key,
+    oldQty: new Decimal(String(rows[0].quantity)),
+    avgCost: new Decimal(String(rows[0].avgCost)),
+  };
+}
+
 /**
- * Satu-satunya pintu untuk mengubah stok di luar pembelian.
+ * Pintu untuk mengubah stok di luar pembelian.
  * delta positif = masuk, negatif = keluar (satuan dasar).
  * Harus dipanggil di dalam prisma.$transaction.
  */
@@ -34,21 +56,7 @@ export async function changeStock(
     userId: string;
   },
 ) {
-  const key = { productId_warehouseId: { productId: p.productId, warehouseId: p.warehouseId } };
-
-  await tx.stockBalance.upsert({
-    where: key,
-    update: {},
-    create: { productId: p.productId, warehouseId: p.warehouseId },
-  });
-
-  // Kunci baris saldo agar transaksi bersamaan tidak saling menimpa.
-  const rows = await tx.$queryRaw<LockedBalance[]>`
-    SELECT quantity, "avgCost" FROM stock_balances
-    WHERE "productId" = ${p.productId} AND "warehouseId" = ${p.warehouseId}
-    FOR UPDATE`;
-  const oldQty = new Decimal(String(rows[0].quantity));
-  const avgCost = new Decimal(String(rows[0].avgCost));
+  const { key, oldQty, avgCost } = await lockBalance(tx, p.productId, p.warehouseId);
   const newQty = oldQty.plus(p.delta);
 
   if (newQty.lt(0)) {
@@ -71,4 +79,55 @@ export async function changeStock(
   });
 
   return { oldQty, newQty, avgCost };
+}
+
+/**
+ * Setel stok ke hasil hitungan fisik (Cek Stok).
+ * Ditolak jika stok berubah sejak pengguna melihatnya, atau jika ada selisih tanpa alasan.
+ */
+export async function adjustToActual(
+  tx: Tx,
+  p: {
+    productId: string;
+    productName: string;
+    warehouseId: string;
+    actualQty: Decimal;
+    expectedOldQty: Decimal;
+    reason?: string;
+    refType: string;
+    refId: string;
+    userId: string;
+  },
+) {
+  const { key, oldQty, avgCost } = await lockBalance(tx, p.productId, p.warehouseId);
+
+  if (!oldQty.equals(p.expectedOldQty)) {
+    throw new ServiceError(
+      `Stok ${p.productName} berubah sejak halaman dibuka (sekarang ${oldQty.toString()}). Muat ulang halaman lalu hitung ulang.`,
+    );
+  }
+
+  const delta = p.actualQty.minus(oldQty);
+  if (delta.isZero()) return { oldQty, delta };
+
+  if (!p.reason) {
+    throw new ServiceError(`Alasan wajib diisi untuk ${p.productName} karena ada selisih.`);
+  }
+
+  await tx.stockBalance.update({ where: key, data: { quantity: p.actualQty.toString() } });
+  await tx.stockMovement.create({
+    data: {
+      productId: p.productId,
+      warehouseId: p.warehouseId,
+      type: "ADJUSTMENT",
+      quantity: delta.toString(),
+      unitCost: avgCost.toString(),
+      refType: p.refType,
+      refId: p.refId,
+      note: p.reason,
+      createdById: p.userId,
+    },
+  });
+
+  return { oldQty, delta };
 }

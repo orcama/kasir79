@@ -50,6 +50,7 @@ model User {
   stockMovements StockMovement[]
   auditLogs      AuditLog[]
   purchases Purchase[]
+  stockOpnames StockOpname[]
 
   @@map("users")
 }
@@ -98,6 +99,7 @@ model Product {
   balances    StockBalance[]
   movements   StockMovement[]
   purchaseItems PurchaseItem[]
+  opnameItems StockOpnameItem[]
 
   @@index([kind])
   @@index([isActive])
@@ -125,6 +127,7 @@ model Warehouse {
 
   balances  StockBalance[]
   movements StockMovement[]
+  opnames StockOpname[]
 
   @@map("warehouses")
 }
@@ -236,4 +239,36 @@ model PurchaseItem {
 
   @@index([productId])
   @@map("purchase_items")
+}
+
+model StockOpname {
+  id             String   @id @default(cuid())
+  warehouseId    String
+  note           String?
+  idempotencyKey String   @unique
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  warehouse Warehouse         @relation(fields: [warehouseId], references: [id])
+  createdBy User              @relation(fields: [createdById], references: [id])
+  items     StockOpnameItem[]
+
+  @@index([createdAt])
+  @@map("stock_opnames")
+}
+
+model StockOpnameItem {
+  id         String  @id @default(cuid())
+  opnameId   String
+  productId  String
+  systemQty  Decimal @db.Decimal(14, 3)
+  actualQty  Decimal @db.Decimal(14, 3)
+  difference Decimal @db.Decimal(14, 3)
+  reason     String?
+
+  opname  StockOpname @relation(fields: [opnameId], references: [id])
+  product Product     @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+  @@map("stock_opname_items")
 }

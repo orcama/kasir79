@@ -20,6 +20,9 @@ export default async function GudangLayout({ children }: { children: React.React
           <Link href="/gudang/riwayat" className="block rounded px-3 py-3 hover:bg-gray-100">
             Riwayat Stok
           </Link>
+          <Link href="/gudang/cek-stok" className="block rounded px-3 py-3 hover:bg-gray-100">
+            Cek Stok
+          </Link>
           <Link href="/gudang/terbuang" className="block rounded px-3 py-3 hover:bg-gray-100">
             Bahan Terbuang
           </Link>
