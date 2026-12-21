@@ -17,7 +17,7 @@ async function main() {
   const unitNames: Array<[string, string]> = [
     ["Kg", "kg"], ["Gram", "g"], ["Liter", "l"], ["Ml", "ml"], ["Botol", "btl"],
     ["Butir", "btr"], ["Pcs", "pcs"], ["Dus", "dus"], ["Sak", "sak"],
-    ["Jeriken", "jrk"], ["Lusin", "lsn"],
+    ["Jeriken", "jrk"], ["Lusin", "lsn"], ["Porsi", "porsi"],
   ];
   const units: Record<string, string> = {};
   for (const [name, symbol] of unitNames) {

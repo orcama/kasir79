@@ -51,6 +51,10 @@ model User {
   auditLogs      AuditLog[]
   purchases Purchase[]
   stockOpnames StockOpname[]
+  productionBatches ProductionBatch[]
+  recipesUpdated Recipe[]
+  salesCreated Sale[] @relation("SaleCreatedBy")
+  salesVoided  Sale[] @relation("SaleVoidedBy")
 
   @@map("users")
 }
@@ -73,6 +77,7 @@ model Unit {
   baseProducts   Product[]        @relation("BaseUnit")
   fromConversion UnitConversion[]
   purchaseItems PurchaseItem[]
+  recipeItems RecipeItem[]
 
   @@map("units")
 }
@@ -100,6 +105,11 @@ model Product {
   movements   StockMovement[]
   purchaseItems PurchaseItem[]
   opnameItems StockOpnameItem[]
+  recipe       Recipe?
+  recipeUsages RecipeItem[] @relation("RecipeIngredient")
+  batchesAsInput  ProductionBatch[] @relation("BatchInput")
+  batchesAsOutput ProductionBatch[] @relation("BatchOutput")
+  saleItems SaleItem[]
 
   @@index([kind])
   @@index([isActive])
@@ -128,6 +138,7 @@ model Warehouse {
   balances  StockBalance[]
   movements StockMovement[]
   opnames StockOpname[]
+  batches ProductionBatch[]
 
   @@map("warehouses")
 }
@@ -271,4 +282,136 @@ model StockOpnameItem {
 
   @@index([productId])
   @@map("stock_opname_items")
+}
+
+model ProductionBatch {
+  id              String   @id @default(cuid())
+  warehouseId     String
+  inputProductId  String
+  outputProductId String
+  inputQty        Decimal  @db.Decimal(14, 3)
+  outputQty       Decimal  @db.Decimal(14, 3)
+  wasteQty        Decimal  @db.Decimal(14, 3)
+  // Total biaya bahan yang dipakai (Rupiah bulat)
+  inputCost       Int
+  note            String?
+  idempotencyKey  String   @unique
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  warehouse     Warehouse @relation(fields: [warehouseId], references: [id])
+  inputProduct  Product   @relation("BatchInput", fields: [inputProductId], references: [id])
+  outputProduct Product   @relation("BatchOutput", fields: [outputProductId], references: [id])
+  createdBy     User      @relation(fields: [createdById], references: [id])
+
+  @@index([createdAt])
+  @@map("production_batches")
+}
+
+model Recipe {
+  id          String   @id @default(cuid())
+  productId   String   @unique
+  note        String?
+  updatedById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  product   Product      @relation(fields: [productId], references: [id])
+  updatedBy User         @relation(fields: [updatedById], references: [id])
+  items     RecipeItem[]
+
+  @@map("recipes")
+}
+
+model RecipeItem {
+  id           String  @id @default(cuid())
+  recipeId     String
+  ingredientId String
+  unitId       String
+  position     Int
+  // Jumlah seperti yang diketik pengguna, dan hasil konversinya ke satuan dasar bahan
+  quantity     Decimal @db.Decimal(14, 3)
+  baseQuantity Decimal @db.Decimal(14, 6)
+
+  recipe     Recipe  @relation(fields: [recipeId], references: [id])
+  ingredient Product @relation("RecipeIngredient", fields: [ingredientId], references: [id])
+  unit       Unit    @relation(fields: [unitId], references: [id])
+
+  @@index([recipeId])
+  @@index([ingredientId])
+  @@map("recipe_items")
+}
+
+enum SaleStatus {
+  COMPLETED
+  VOIDED
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  QRIS
+  OTHER
+}
+
+model Sale {
+  id             String     @id @default(cuid())
+  receiptNo      String     @unique
+  status         SaleStatus @default(COMPLETED)
+  totalAmount    Int
+  idempotencyKey String     @unique
+  voidReason     String?
+  voidedAt       DateTime?
+  voidedById     String?
+  createdById    String
+  createdAt      DateTime   @default(now())
+
+  createdBy User       @relation("SaleCreatedBy", fields: [createdById], references: [id])
+  voidedBy  User?      @relation("SaleVoidedBy", fields: [voidedById], references: [id])
+  items     SaleItem[]
+  payment   Payment?
+
+  @@index([createdAt])
+  @@index([status])
+  @@map("sales")
+}
+
+model SaleItem {
+  id        String @id @default(cuid())
+  saleId    String
+  productId String
+  quantity  Int
+  // Snapshot saat transaksi (Rupiah bulat)
+  unitPrice Int
+  lineTotal Int
+  costTotal Int
+
+  sale    Sale    @relation(fields: [saleId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([saleId])
+  @@index([productId])
+  @@map("sale_items")
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  saleId         String        @unique
+  method         PaymentMethod
+  amountDue      Int
+  amountReceived Int
+  changeAmount   Int
+  note           String?
+  createdAt      DateTime      @default(now())
+
+  sale Sale @relation(fields: [saleId], references: [id])
+
+  @@map("payments")
+}
+
+model SaleCounter {
+  dateKey String @id
+  last    Int    @default(0)
+
+  @@map("sale_counters")
 }

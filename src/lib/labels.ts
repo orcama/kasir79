@@ -55,3 +55,15 @@ export function stockStatus(quantity: number, minStock: number): StockStatus {
   if (quantity <= minStock) return "LOW";
   return "AVAILABLE";
 }
+
+export const PAYMENT_LABELS = {
+  CASH: "Tunai",
+  TRANSFER: "Transfer bank",
+  QRIS: "QRIS",
+  OTHER: "Lainnya",
+} as const;
+
+export const SALE_STATUS_LABELS = {
+  COMPLETED: "Selesai",
+  VOIDED: "Dibatalkan",
+} as const;

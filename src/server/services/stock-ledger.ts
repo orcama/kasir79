@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "./product-service";
+import { movingAverage } from "@/lib/costing";
 
 export type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -17,7 +18,7 @@ export type MovementTypeName =
 type LockedBalance = { quantity: unknown; avgCost: unknown };
 
 /** Pastikan baris saldo ada, lalu kunci agar transaksi bersamaan tidak saling menimpa. */
-async function lockBalance(tx: Tx, productId: string, warehouseId: string) {
+export async function lockBalance(tx: Tx, productId: string, warehouseId: string) {
   const key = { productId_warehouseId: { productId, warehouseId } };
 
   await tx.stockBalance.upsert({
@@ -130,4 +131,47 @@ export async function adjustToActual(
   });
 
   return { oldQty, delta };
+}
+
+/**
+ * Stok masuk dengan biaya per satuan tertentu; HPP rata-rata bergerak diperbarui.
+ * Dipakai untuk hasil pengolahan.
+ */
+export async function receiveStock(
+  tx: Tx,
+  p: {
+    productId: string;
+    warehouseId: string;
+    quantity: Decimal;
+    unitCost: Decimal;
+    type: MovementTypeName;
+    refType?: string;
+    refId?: string;
+    note?: string;
+    userId: string;
+  },
+) {
+  const { key, oldQty, avgCost } = await lockBalance(tx, p.productId, p.warehouseId);
+  const newAvg = movingAverage(oldQty, avgCost, p.quantity, p.unitCost);
+  const newQty = oldQty.plus(p.quantity);
+
+  await tx.stockBalance.update({
+    where: key,
+    data: { quantity: newQty.toString(), avgCost: newAvg.toString() },
+  });
+  await tx.stockMovement.create({
+    data: {
+      productId: p.productId,
+      warehouseId: p.warehouseId,
+      type: p.type,
+      quantity: p.quantity.toString(),
+      unitCost: p.unitCost.toString(),
+      refType: p.refType ?? null,
+      refId: p.refId ?? null,
+      note: p.note ?? null,
+      createdById: p.userId,
+    },
+  });
+
+  return { oldQty, newQty, avgCost: newAvg };
 }
