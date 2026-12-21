@@ -13,6 +13,11 @@ export default async function KasirLayout({ children }: { children: React.ReactN
       <header className="flex h-16 items-center justify-between border-b bg-white px-4 print:hidden">
         <nav className="flex items-center gap-2">
           <span className="mr-2 text-lg font-semibold">Kasir</span>
+          {user.role === "OWNER" && (
+            <Link href="/owner" className="rounded px-3 py-2 text-emerald-700 hover:bg-gray-100">
+                &larr; Dashboard
+            </Link>
+          )}
           <Link href="/kasir" className="rounded px-3 py-2 hover:bg-gray-100">
             Penjualan
           </Link>

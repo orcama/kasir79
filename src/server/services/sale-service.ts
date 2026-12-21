@@ -55,10 +55,19 @@ export async function createSale(input: SaleInput, userId: string) {
         if (product.sellingPrice === null) {
           throw new ServiceError(`${product.name} belum punya harga jual.`);
         }
-        if (!product.recipe || product.recipe.items.length === 0) {
-          throw new ServiceError(`${product.name} belum bisa dijual: resep belum diisi.`);
-        }
-        return { product, qty, price: product.sellingPrice, recipeItems: product.recipe.items };
+        const fromRecipe = (product.recipe?.items ?? []).map((i) => ({
+            ingredientId: i.ingredientId,
+            baseQuantity: i.baseQuantity.toString(),
+        }));
+        // Tanpa resep: dijual dari stoknya sendiri, 1 satuan dasar per porsi.
+        const direct = fromRecipe.length === 0;
+        return {
+          product,
+          qty,
+          price: product.sellingPrice,
+          direct,
+          recipeItems: direct ? [{ ingredientId: product.id, baseQuantity: "1" }] : fromRecipe,
+        };
       });
 
       const total = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
@@ -70,6 +79,8 @@ export async function createSale(input: SaleInput, userId: string) {
         if (error instanceof PaymentError) throw new ServiceError(error.message);
         throw error;
       }
+      
+      const directIds = new Set(lines.filter((l) => l.direct).map((l) => l.product.id));
 
       // Total kebutuhan tiap bahan untuk seluruh keranjang.
       const need = new Map<string, Decimal>();
@@ -94,8 +105,7 @@ export async function createSale(input: SaleInput, userId: string) {
         const have = locked.get(id)!.oldQty;
         if (have.lt(needed)) {
           throw new ServiceError(
-            `Bahan ${nameById.get(id) ?? ""} tidak cukup untuk pesanan ini (tersedia ${have.toString()}, dibutuhkan ${needed.toString()}).`,
-          );
+            `${directIds.has(id) ? "Stok" : "Bahan"} ${nameById.get(id) ?? ""} tidak cukup untuk pesanan ini (tersedia ${have.toString()}, dibutuhkan ${needed.toString()}).`,          );
         }
       }
 

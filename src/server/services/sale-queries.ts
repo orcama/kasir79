@@ -8,20 +8,16 @@ export async function canViewSalesHistory(userId: string): Promise<boolean> {
   return user.role === "OWNER" || (user.role === "KASIR" && user.canViewHistory);
 }
 
-/** Menu Kasir: hanya produk jadi aktif, berharga jual, dan beresep. Tanpa HPP. */
+/** Menu Kasir: produk jadi aktif berharga jual. Beresep dijual dari bahannya, tanpa resep dari stoknya sendiri. Tanpa HPP. */
 export async function listMenu() {
   const warehouse = await prisma.warehouse.findUnique({ where: { name: "Gudang Utama" } });
   const warehouseId = warehouse?.id ?? "none";
 
   const products = await prisma.product.findMany({
-    where: {
-      kind: "FINISHED_GOOD",
-      isActive: true,
-      sellingPrice: { not: null },
-      recipe: { is: { items: { some: {} } } },
-    },
+    where: { kind: "FINISHED_GOOD", isActive: true, sellingPrice: { not: null } },
     include: {
       category: true,
+      balances: { where: { warehouseId } },
       recipe: {
         include: {
           items: { include: { ingredient: { include: { balances: { where: { warehouseId } } } } } },
@@ -32,19 +28,23 @@ export async function listMenu() {
   });
 
   return products.map((p) => {
-    const stats = computeRecipeStats(
-      (p.recipe?.items ?? []).map((i) => ({
-        baseQuantity: i.baseQuantity.toString(),
-        stock: i.ingredient.balances[0]?.quantity.toString() ?? "0",
-        avgCost: 0,
-      })),
-    );
+    const recipeItems = p.recipe?.items ?? [];
+    const maxServings =
+      recipeItems.length === 0
+        ? Math.max(0, Math.floor(Number(p.balances[0]?.quantity.toString() ?? "0")))
+        : computeRecipeStats(
+            recipeItems.map((i) => ({
+              baseQuantity: i.baseQuantity.toString(),
+              stock: i.ingredient.balances[0]?.quantity.toString() ?? "0",
+              avgCost: 0,
+            })),
+          ).maxServings;
     return {
       id: p.id,
       name: p.name,
       price: p.sellingPrice ?? 0,
       categoryName: p.category?.name ?? "Lainnya",
-      maxServings: stats.maxServings,
+      maxServings,
     };
   });
 }

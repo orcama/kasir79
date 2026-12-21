@@ -58,7 +58,7 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
     setNotice(null);
     const found = cart.find((l) => l.productId === item.id);
     if (found && found.quantity >= item.maxServings) {
-      setNotice(`Bahan ${item.name} hanya cukup untuk ${item.maxServings} porsi.`);
+      setNotice(`Stok ${item.name} hanya cukup untuk ${item.maxServings} porsi.`);
       return;
     }
     setCart(
@@ -76,7 +76,7 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
     if (next <= 0) {
       setCart(cart.filter((l) => l.productId !== productId));
     } else if (next > line.max) {
-      setNotice(`Bahan ${line.name} hanya cukup untuk ${line.max} porsi.`);
+      setNotice(`Stok ${line.name} hanya cukup untuk ${line.max} porsi.`);
     } else {
       setCart(cart.map((l) => (l.productId === productId ? { ...l, quantity: next } : l)));
     }
@@ -169,7 +169,7 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
         <div className="grid flex-1 content-start gap-3 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {menu.length === 0 ? (
             <p className="col-span-full rounded-xl bg-white p-8 text-center text-gray-500 shadow">
-              Belum ada menu yang bisa dijual. Pastikan produk jadi sudah punya harga jual dan resep.
+              Belum ada menu yang bisa dijual. Pastikan produk jadi sudah punya harga jual.
             </p>
           ) : visible.length === 0 ? (
             <p className="col-span-full rounded-xl bg-white p-8 text-center text-gray-500 shadow">

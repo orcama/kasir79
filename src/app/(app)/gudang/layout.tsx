@@ -11,6 +11,11 @@ export default async function GudangLayout({ children }: { children: React.React
       <aside className="w-56 shrink-0 border-r bg-white p-4">
         <p className="mb-6 text-lg font-semibold">Gudang</p>
         <nav className="space-y-1">
+          {user.role === "OWNER" && (
+          <Link href="/owner" className="block rounded px-3 py-3 font-medium text-emerald-700 hover:bg-gray-100">
+            &larr; Dashboard Pemilik
+          </Link>
+          )}
           <Link href="/gudang/persediaan" className="block rounded px-3 py-3 hover:bg-gray-100">
             Persediaan
           </Link>

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ConversionError, roundQuantity, toBaseQuantity } from "@/lib/units";
 import type { PurchaseInput } from "@/lib/validators/purchase";
 import { ServiceError } from "./product-service";
+import { STOCKED_PRODUCTS } from "@/lib/stockable";
 
 const WAREHOUSE_NAME = "Gudang Utama";
 
@@ -12,7 +13,7 @@ type LockedBalance = { quantity: unknown; avgCost: unknown };
 export async function listPurchaseFormData() {
   const [products, suppliers] = await Promise.all([
     prisma.product.findMany({
-      where: { isActive: true },
+      where: { isActive: true, AND: [STOCKED_PRODUCTS] },
       include: { baseUnit: true, conversions: { include: { unit: true } } },
       orderBy: { name: "asc" },
     }),

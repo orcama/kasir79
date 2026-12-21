@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { STOCKED_PRODUCTS } from "@/lib/stockable";
 
 export async function listStock(search?: string) {
   const warehouse = await prisma.warehouse.findUnique({ where: { name: "Gudang Utama" } });
@@ -6,6 +7,7 @@ export async function listStock(search?: string) {
   const products = await prisma.product.findMany({
     where: {
       isActive: true,
+      AND: [STOCKED_PRODUCTS],
       ...(search
         ? {
             OR: [
