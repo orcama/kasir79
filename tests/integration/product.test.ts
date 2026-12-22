@@ -4,6 +4,7 @@ import type { ProductInput } from "@/lib/validators/product";
 import {
   addConversion,
   createProduct,
+  deleteProduct,
   ServiceError,
   setProductActive,
   updateProduct,
@@ -183,5 +184,56 @@ describe("nonaktifkan barang", () => {
       ),
     ).rejects.toBeInstanceOf(ServiceError);
     expect(await prisma.sale.count()).toBe(0);
+  });
+});
+
+describe("hapus barang", () => {
+  it("menghapus barang tanpa riwayat beserta konversinya dan mencatat audit", async () => {
+    const p = await make();
+    await addConversion(p.id, ctx.dus.id, 20, ctx.owner.id);
+
+    await deleteProduct(p.id, ctx.owner.id);
+
+    expect(await prisma.product.findUnique({ where: { id: p.id } })).toBeNull();
+    expect(await prisma.unitConversion.count({ where: { productId: p.id } })).toBe(0);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "PRODUCT_DELETE", entityId: p.id } });
+    expect(JSON.stringify(audit.detail)).toContain("BB-TEPUNG");
+  });
+
+  it("kode barang yang dihapus bisa dipakai lagi", async () => {
+    const p = await make();
+    await deleteProduct(p.id, ctx.owner.id);
+
+    const again = await make();
+    expect(again.sku).toBe("BB-TEPUNG");
+  });
+
+  it("menolak menghapus barang yang sudah punya stok atau saldo", async () => {
+    const p = await make();
+    await setBalance(ctx, p.id, 5, 1000);
+
+    await expect(deleteProduct(p.id, ctx.owner.id)).rejects.toBeInstanceOf(ServiceError);
+    expect(await prisma.product.findUnique({ where: { id: p.id } })).not.toBeNull();
+  });
+
+  it("menolak menghapus bahan yang dipakai di resep", async () => {
+    const raw = await make();
+    await prisma.recipe.create({
+      data: {
+        productId: ctx.fries.id,
+        updatedById: ctx.owner.id,
+        items: {
+          create: [{ ingredientId: raw.id, unitId: ctx.kg.id, position: 1, quantity: 0.1, baseQuantity: 0.1 }],
+        },
+      },
+    });
+
+    await expect(deleteProduct(raw.id, ctx.owner.id)).rejects.toBeInstanceOf(ServiceError);
+    // Produk jadi yang punya resep juga dilindungi.
+    await expect(deleteProduct(ctx.fries.id, ctx.owner.id)).rejects.toBeInstanceOf(ServiceError);
+  });
+
+  it("barang yang tidak ada ditolak dengan pesan jelas", async () => {
+    await expect(deleteProduct("tidak-ada", ctx.owner.id)).rejects.toBeInstanceOf(ServiceError);
   });
 });

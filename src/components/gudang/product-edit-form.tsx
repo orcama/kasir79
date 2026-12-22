@@ -1,7 +1,11 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
-import { setProductActiveAction, updateProductAction } from "@/app/(app)/gudang/barang/actions";
+import {
+  deleteProductAction,
+  setProductActiveAction,
+  updateProductAction,
+} from "@/app/(app)/gudang/barang/actions";
 import { initialFormState } from "@/lib/form-state";
 import { KIND_LABELS } from "@/lib/labels";
 import { productKinds, type ProductKindName } from "@/lib/validators/product";
@@ -222,6 +226,50 @@ export function ProductActiveForm({ id, name, isActive }: { id: string; name: st
         }`}
       >
         {pending ? "Memproses..." : isActive ? "Nonaktifkan barang" : "Aktifkan barang"}
+      </button>
+    </form>
+  );
+}
+
+export function ProductDeleteForm({
+  id,
+  name,
+  hasConversions,
+}: {
+  id: string;
+  name: string;
+  hasConversions: boolean;
+}) {
+  const [state, formAction, pending] = useActionState(deleteProductAction, initialFormState);
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const extra = hasConversions ? " Aturan konversinya ikut terhapus." : "";
+    if (!window.confirm(`Hapus ${name} secara permanen? Tindakan ini tidak bisa dibatalkan.${extra}`)) return;
+    const data = new FormData(e.currentTarget);
+    startTransition(() => formAction(data));
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-3 rounded-xl border border-red-200 bg-white p-6 text-gray-900 shadow">
+      <h2 className="text-lg font-semibold text-red-800">Hapus barang</h2>
+      <p className="text-sm text-gray-600">
+        Barang ini belum pernah dipakai, jadi aman dihapus permanen. Gunakan ini untuk barang yang salah ketik atau
+        terdaftar ganda. Setelah barang dipakai di stok, pembelian, penjualan, atau resep, hanya Nonaktifkan yang
+        tersedia.
+      </p>
+      {state.message && (
+        <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">
+          {state.message}
+        </p>
+      )}
+      <input type="hidden" name="id" value={id} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="h-12 rounded bg-red-700 px-6 font-semibold text-white disabled:opacity-60"
+      >
+        {pending ? "Menghapus..." : "Hapus permanen"}
       </button>
     </form>
   );

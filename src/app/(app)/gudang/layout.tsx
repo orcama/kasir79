@@ -40,6 +40,9 @@ export default async function GudangLayout({ children }: { children: React.React
           <Link href="/gudang/barang" className="block rounded px-3 py-3 hover:bg-gray-100">
             Barang
           </Link>
+          <Link href="/gudang/pemasok" className="block rounded px-3 py-3 hover:bg-gray-100">
+            Data Master
+          </Link>
         </nav>
       </aside>
       <div className="flex-1">

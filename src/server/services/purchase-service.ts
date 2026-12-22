@@ -5,6 +5,7 @@ import { ConversionError, roundQuantity, toBaseQuantity } from "@/lib/units";
 import type { PurchaseInput } from "@/lib/validators/purchase";
 import { ServiceError } from "./product-service";
 import { STOCKED_PRODUCTS } from "@/lib/stockable";
+import { resolveSupplier } from "./master-service";
 
 const WAREHOUSE_NAME = "Gudang Utama";
 
@@ -57,11 +58,7 @@ export async function createPurchase(input: PurchaseInput, userId: string) {
       const warehouse = await tx.warehouse.findUnique({ where: { name: WAREHOUSE_NAME } });
       if (!warehouse) throw new ServiceError("Gudang Utama belum dibuat. Jalankan pnpm db:seed.");
 
-      const supplier = await tx.supplier.upsert({
-        where: { name: input.supplierName },
-        update: {},
-        create: { name: input.supplierName },
-      });
+      const supplier = await resolveSupplier(tx, input.supplierName);
 
       const productIds = [...new Set(input.items.map((i) => i.productId))];
       const products = await tx.product.findMany({

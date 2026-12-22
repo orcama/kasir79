@@ -276,3 +276,39 @@ export async function setProductActive(id: string, active: boolean, userId: stri
     return updated;
   });
 }
+
+export async function deleteProduct(id: string, userId: string) {
+  try {
+    await prisma.$transaction(async (tx) => {
+      const product = await tx.product.findUnique({ where: { id } });
+      if (!product) throw new ServiceError("Barang tidak ditemukan.");
+
+      const { hasHistory } = await productUsage(tx, id);
+      if (hasHistory) {
+        throw new ServiceError(
+          "Barang ini sudah punya riwayat (stok, pembelian, penjualan, atau resep), jadi tidak bisa dihapus. " +
+            "Nonaktifkan saja agar riwayatnya tetap utuh.",
+        );
+      }
+
+      // Aturan konversi hanya pengaturan, jadi ikut dihapus.
+      await tx.unitConversion.deleteMany({ where: { productId: id } });
+      await tx.product.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          userId,
+          action: "PRODUCT_DELETE",
+          entity: "Product",
+          entityId: id,
+          detail: { sku: product.sku, name: product.name },
+        },
+      });
+    });
+  } catch (error) {
+    // Ada catatan yang muncul bersamaan setelah pemeriksaan: database menolak penghapusan.
+    if (typeof error === "object" && error && "code" in error && error.code === "P2003") {
+      throw new ServiceError("Barang ini baru saja dipakai di catatan lain, jadi tidak bisa dihapus. Nonaktifkan saja.");
+    }
+    throw error;
+  }
+}

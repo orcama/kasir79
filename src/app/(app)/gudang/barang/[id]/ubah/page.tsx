@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ProductActiveForm, ProductEditForm } from "@/components/gudang/product-edit-form";
+import { ProductActiveForm, ProductDeleteForm, ProductEditForm } from "@/components/gudang/product-edit-form";
 import { requireRole } from "@/server/auth/guard";
 import { getProductForEdit, listFormOptions } from "@/server/services/product-service";
 
@@ -48,6 +48,13 @@ export default async function UbahBarangPage({ params }: { params: Promise<{ id:
       />
 
       <ProductActiveForm id={product.id} name={product.name} isActive={product.isActive} />
+      {usage.hasHistory ? (
+        <p className="rounded-xl bg-white p-6 text-sm text-gray-600 shadow">
+          Barang ini tidak bisa dihapus karena sudah punya riwayat. Gunakan Nonaktifkan agar riwayatnya tetap utuh.
+        </p>
+      ) : (
+        <ProductDeleteForm id={product.id} name={product.name} hasConversions={usage.hasConversions} />
+      )}
     </div>
   );
 }
