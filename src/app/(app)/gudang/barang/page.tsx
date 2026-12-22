@@ -63,13 +63,13 @@ export default async function BarangPage({
           <tbody>
             {products.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-gray-500">
+                <td colSpan={8} className="p-8 text-center text-gray-500">
                   Belum ada barang. Klik &quot;Tambah Barang&quot; untuk memulai.
                 </td>
               </tr>
             ) : (
               products.map((p) => (
-                <tr key={p.id} className="border-b last:border-0">
+                <tr key={p.id} className={`border-b last:border-0 ${p.isActive ? "" : "text-gray-400"}`}>
                   <td className="p-3 font-mono">{p.sku}</td>
                   <td className="p-3">{p.name}</td>
                   <td className="p-3">{KIND_LABELS[p.kind]}</td>
@@ -77,7 +77,10 @@ export default async function BarangPage({
                   <td className="p-3">{formatRupiah(p.purchasePrice)}</td>
                   <td className="p-3">{p.minStock.toString()}</td>
                   <td className="p-3">{p.isActive ? "Aktif" : "Nonaktif"}</td>
-                  <td className="p-3">
+                  <td className="space-x-4 p-3">
+                    <Link href={`/gudang/barang/${p.id}/ubah`} className="text-emerald-700 underline">
+                      Ubah
+                    </Link>
                     <Link href={`/gudang/barang/${p.id}/konversi`} className="text-emerald-700 underline">
                       Konversi
                     </Link>
