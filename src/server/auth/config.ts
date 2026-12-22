@@ -4,7 +4,7 @@ type RoleName = "OWNER" | "ADMIN_GUDANG" | "KASIR";
 
 export const authConfig = {
   pages: { signIn: "/login" },
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt", maxAge: 60 * 60 * 12 },
   providers: [],
   callbacks: {
     jwt({ token, user }) {

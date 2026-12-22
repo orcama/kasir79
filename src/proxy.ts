@@ -16,10 +16,13 @@ export default auth((req) => {
   const user = req.auth?.user;
 
   if (pathname === "/login") {
-    return user
+    // ?berakhir=1: akun dinonaktifkan atau sesi tidak berlaku lagi. Jangan dilempar balik ke beranda.
+    const expired = req.nextUrl.searchParams.has("berakhir");
+    return user && !expired
       ? NextResponse.redirect(new URL(ROLE_HOME[user.role], req.url))
       : NextResponse.next();
   }
+  
   if (pathname === "/") {
     return NextResponse.redirect(new URL(user ? ROLE_HOME[user.role] : "/login", req.url));
   }

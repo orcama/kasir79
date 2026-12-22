@@ -19,9 +19,9 @@ async function login(formData: FormData) {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; berakhir?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, berakhir } = await searchParams;
 
     return (
     <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
@@ -30,6 +30,11 @@ export default async function LoginPage({
         className="w-full max-w-sm space-y-4 rounded-xl bg-white p-8 text-gray-900 shadow"
       >
         <h1 className="text-2xl font-semibold">Masuk</h1>
+        {berakhir && !error && (
+          <p role="alert" className="rounded bg-yellow-50 p-3 text-sm text-yellow-900">
+            Akun Anda tidak aktif atau sesi sudah berakhir. Silakan masuk lagi.
+          </p>
+        )}
         {error && (
           <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">
             Nama pengguna atau kata sandi salah.
