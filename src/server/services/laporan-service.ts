@@ -10,6 +10,7 @@ import {
   type SeriesRow,
 } from "@/lib/report";
 import { listStock } from "./stock-service";
+import { getExpenseTotals } from "./expense-service";
 
 type RawRow = { period: string; total: number; count: number };
 
@@ -217,7 +218,7 @@ export async function getFinanceReport(from: string, to: string) {
   const range = rangeOf(from, to);
   const completed = { status: "COMPLETED" as const, createdAt: range };
 
-  const [sales, cost, voided, purchases] = await Promise.all([
+  const [sales, cost, voided, purchases, expenses] = await Promise.all([
     prisma.sale.aggregate({ where: completed, _sum: { totalAmount: true }, _count: { _all: true } }),
     prisma.saleItem.aggregate({ where: { sale: completed }, _sum: { costTotal: true } }),
     prisma.sale.aggregate({
@@ -226,11 +227,13 @@ export async function getFinanceReport(from: string, to: string) {
       _count: { _all: true },
     }),
     prisma.purchase.aggregate({ where: { date: range }, _sum: { totalCost: true }, _count: { _all: true } }),
+    getExpenseTotals(from, to),
   ]);
 
   const revenue = sales._sum.totalAmount ?? 0;
   const totalCost = cost._sum.costTotal ?? 0;
   const grossProfit = revenue - totalCost;
+  const netProfit = grossProfit - expenses.total;
 
   return {
     revenue,
@@ -238,6 +241,11 @@ export async function getFinanceReport(from: string, to: string) {
     cost: totalCost,
     grossProfit,
     marginPct: percent(grossProfit, revenue),
+    operatingExpenses: expenses.total,
+    expenseCount: expenses.count,
+    expensesByCategory: expenses.byCategory,
+    netProfit,
+    netMarginPct: percent(netProfit, revenue),
     purchases: purchases._sum.totalCost ?? 0,
     purchaseCount: purchases._count._all,
     voidedAmount: voided._sum.totalAmount ?? 0,

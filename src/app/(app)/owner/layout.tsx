@@ -17,6 +17,9 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
           <Link href="/owner/laporan" className="block rounded px-3 py-3 hover:bg-gray-100">
             Laporan
           </Link>
+          <Link href="/owner/biaya" className="block rounded px-3 py-3 hover:bg-gray-100">
+            Biaya
+          </Link>
           <Link href="/owner/pengguna" className="block rounded px-3 py-3 hover:bg-gray-100">
             Pengguna
           </Link>

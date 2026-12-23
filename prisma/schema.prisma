@@ -55,6 +55,8 @@ model User {
   recipesUpdated Recipe[]
   salesCreated Sale[] @relation("SaleCreatedBy")
   salesVoided  Sale[] @relation("SaleVoidedBy")
+  expensesCreated   OperatingExpense[] @relation("ExpenseCreatedBy")
+  expensesVoided    OperatingExpense[] @relation("ExpenseVoidedBy")
 
   @@map("users")
 }
@@ -414,4 +416,37 @@ model SaleCounter {
   last    Int    @default(0)
 
   @@map("sale_counters")
+}
+
+enum ExpenseCategory {
+  RENT // Sewa
+  SALARY // Gaji
+  UTILITIES // Listrik, air, internet
+  TRANSPORT // Transportasi
+  MAINTENANCE // Perawatan dan perbaikan
+  OTHER // Lainnya
+}
+
+model OperatingExpense {
+  id             String          @id @default(cuid())
+  // Tanggal kalender (tanpa jam), supaya tidak terpengaruh zona waktu
+  date           DateTime        @db.Date
+  category       ExpenseCategory
+  description    String
+  // Rupiah bulat
+  amount         Int
+  note           String?
+  idempotencyKey String          @unique
+  createdById    String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  voidReason     String?
+  voidedAt       DateTime?
+  voidedById     String?
+
+  createdBy User  @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  voidedBy  User? @relation("ExpenseVoidedBy", fields: [voidedById], references: [id])
+
+  @@index([date])
+  @@map("operating_expenses")
 }

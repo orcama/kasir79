@@ -10,6 +10,7 @@ import {
   getSalesReport,
   getWarehouseReport,
 } from "@/server/services/laporan-service";
+import { EXPENSE_LABELS } from "@/lib/expenses";
 
 const TABS = [
   ["penjualan", "Penjualan"],
@@ -343,16 +344,40 @@ function FinanceTab({ data }: { data: Awaited<ReturnType<typeof getFinanceReport
         <Card label="Margin laba kotor" value={`${data.marginPct}%`} />
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card label="Biaya operasional" value={formatRupiah(data.operatingExpenses)} hint={`${data.expenseCount} catatan`} />
+        <Card label="Laba bersih (estimasi)" value={formatRupiah(data.netProfit)} hint="Laba kotor dikurangi biaya operasional" />
+        <Card label="Margin laba bersih" value={`${data.netMarginPct}%`} />
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Card label="Pembelian barang" value={formatRupiah(data.purchases)} hint={`${data.purchaseCount} pembelian`} />
         <Card label="Transaksi dibatalkan" value={formatRupiah(data.voidedAmount)} hint={`${data.voidedCount} transaksi`} />
       </div>
 
+      <Section title="Biaya operasional per jenis">
+        {data.expensesByCategory.length === 0 ? (
+          <Empty text="Belum ada biaya operasional pada periode ini." />
+        ) : (
+          <ul className="divide-y text-sm">
+            {data.expensesByCategory.map((c) => (
+              <li key={c.category} className="flex justify-between py-2">
+                <span>
+                  {EXPENSE_LABELS[c.category]} <span className="text-gray-500">({c.count} catatan)</span>
+                </span>
+                <span className="font-medium">{formatRupiah(c.total)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
       <Section title="Cara membaca laporan ini">
         <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">
           <li>Laba kotor adalah pendapatan dikurangi HPP yang tercatat saat barang terjual (estimasi).</li>
+          <li>Laba bersih adalah laba kotor dikurangi biaya operasional yang tanggalnya masuk periode ini. Biaya yang dibatalkan tidak dihitung.</li>
           <li>Pembelian adalah uang yang dikeluarkan untuk stok. Ini bukan biaya, karena stok baru menjadi biaya saat terjual.</li>
-          <li>Biaya operasional (gaji, sewa, listrik) belum dicatat, jadi laba bersih belum dihitung.</li>
+          <li>Laba bersih bisa bernilai minus bila biaya operasional lebih besar dari laba kotor.</li>
         </ul>
       </Section>
     </div>
