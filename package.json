@@ -13,6 +13,7 @@
     "db:seed": "prisma db seed",
     "db:generate": "prisma generate",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:e2e": "playwright test",
     "db:test:migrate": "sh -c 'set -a; . ./.env; set +a; DATABASE_URL=\"$TEST_DATABASE_URL\" prisma migrate deploy'"
   },
   "dependencies": {
@@ -42,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^3.0.0",
     "@types/node": "^20",

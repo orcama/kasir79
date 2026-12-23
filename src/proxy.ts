@@ -22,10 +22,6 @@ export default auth((req) => {
       ? NextResponse.redirect(new URL(ROLE_HOME[user.role], req.url))
       : NextResponse.next();
   }
-  
-  if (pathname === "/") {
-    return NextResponse.redirect(new URL(user ? ROLE_HOME[user.role] : "/login", req.url));
-  }
 
   const area = Object.keys(ACCESS).find((p) => pathname === p || pathname.startsWith(p + "/"));
   if (!area) return NextResponse.next();
