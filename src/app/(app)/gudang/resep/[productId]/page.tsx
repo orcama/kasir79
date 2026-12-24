@@ -4,6 +4,7 @@ import { RecipeForm } from "@/components/gudang/recipe-form";
 import { formatRupiah } from "@/lib/money";
 import { requireRole } from "@/server/auth/guard";
 import { canEditRecipes, getRecipeDetail, listIngredientOptions } from "@/server/services/recipe-service";
+import { RecipeDeleteForm } from "@/components/gudang/recipe-delete-form";
 
 export default async function ResepDetailPage({
   params,
@@ -78,6 +79,10 @@ export default async function ResepDetailPage({
             </table>
           </div>
         </>
+      )}
+
+      {canEdit && detail.items.length > 0 && (
+        <RecipeDeleteForm productId={detail.product.id} productName={detail.product.name} />
       )}
 
       {detail.items.length > 0 && (

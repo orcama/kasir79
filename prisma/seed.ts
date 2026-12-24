@@ -29,7 +29,7 @@ async function main() {
     await prisma.category.upsert({ where: { name }, update: {}, create: { name } });
   }
 
-  const password = await bcrypt.hash("password123", 10);
+  const password = await bcrypt.hash(process.env.SEED_PASSWORD ?? "password123", 10);
   const users = [
     { name: "Pemilik Demo", email: "owner@demo.local", username: "owner", role: "OWNER" as const },
     { name: "Admin Gudang Demo", email: "gudang@demo.local", username: "gudang", role: "ADMIN_GUDANG" as const },

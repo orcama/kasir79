@@ -218,3 +218,61 @@ export async function saveRecipe(input: RecipeInput, userId: string) {
     return recipe;
   });
 }
+
+/** Menghapus resep sebuah produk jadi dan menyembunyikan produknya dari menu kasir. */
+export async function deleteRecipe(productId: string, userId: string) {
+  if (!(await canEditRecipes(userId))) {
+    throw new ServiceError("Anda belum diberi izin mengatur resep. Hubungi Pemilik.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const product = await tx.product.findUnique({ where: { id: productId } });
+    if (!product || product.kind !== "FINISHED_GOOD") {
+      throw new ServiceError("Resep hanya ada untuk produk jadi.");
+    }
+
+    const recipe = await tx.recipe.findUnique({
+      where: { productId },
+      include: { items: { orderBy: { position: "asc" }, include: { ingredient: true, unit: true } } },
+    });
+    if (!recipe) throw new ServiceError("Produk ini belum punya resep.");
+
+    const own = await tx.stockBalance.aggregate({ where: { productId }, _sum: { quantity: true } });
+    if (new Decimal(own._sum.quantity?.toString() ?? "0").gt(0)) {
+      throw new ServiceError(
+        "Produk ini masih punya stok sendiri. Selesaikan dulu lewat Cek Stok, baru hapus resepnya.",
+      );
+    }
+
+    const before = recipe.items.map((i) => `${i.ingredient.name} ${i.quantity.toString()} ${i.unit.name}`);
+
+    let deletedCount = 0;
+    try {
+      await tx.recipeItem.deleteMany({ where: { recipeId: recipe.id } });
+      deletedCount = (await tx.recipe.deleteMany({ where: { id: recipe.id } })).count;
+    } catch (error) {
+      if ((error as { code?: string }).code === "P2003") {
+        throw new ServiceError("Resep ini masih dipakai data lain sehingga tidak bisa dihapus.");
+      }
+      throw error;
+    }
+    if (deletedCount === 0) throw new ServiceError("Resep ini sudah dihapus.");
+
+    const wasActive = product.isActive;
+    if (wasActive) {
+      await tx.product.update({ where: { id: productId }, data: { isActive: false } });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        userId,
+        action: "RECIPE_DELETE",
+        entity: "Recipe",
+        entityId: recipe.id,
+        detail: { product: product.name, before, productDeactivated: wasActive },
+      },
+    });
+
+    return { productName: product.name };
+  });
+}

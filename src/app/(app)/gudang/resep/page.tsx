@@ -6,10 +6,10 @@ import { canEditRecipes, listRecipeOverview } from "@/server/services/recipe-ser
 export default async function ResepPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string }>;
+  searchParams: Promise<{ ok?: string; dihapus?: string }>;
 }) {
   const user = await requireRole("OWNER", "ADMIN_GUDANG");
-  const { ok } = await searchParams;
+  const { ok, dihapus } = await searchParams;
   const [rows, canEdit] = await Promise.all([listRecipeOverview(), canEditRecipes(user.id)]);
 
   return (
@@ -19,6 +19,13 @@ export default async function ResepPage({
       {ok && (
         <p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">
           Resep berhasil disimpan. Perubahan berlaku untuk penjualan berikutnya.
+        </p>
+      )}
+
+      {dihapus && (
+        <p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">
+          Resep dihapus dan produknya disembunyikan dari menu kasir. Untuk menampilkannya lagi,
+          aktifkan produk di menu Barang.
         </p>
       )}
 
