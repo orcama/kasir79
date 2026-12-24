@@ -17,3 +17,58 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+
+/* ===== Interaksi tombol (berlaku untuk semua tombol) ===== */
+@layer base {
+  button,
+  [role="button"],
+  [role="tab"],
+  summary,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  button,
+  [role="button"],
+  a[class*="rounded"] {
+    transition:
+      filter 150ms ease,
+      transform 100ms ease,
+      box-shadow 150ms ease;
+  }
+
+  /* Hover hanya untuk perangkat dengan mouse, supaya tidak "menempel" di layar sentuh kasir. */
+  @media (hover: hover) {
+    button:not(:disabled):hover,
+    [role="button"]:not([aria-disabled="true"]):hover,
+    a[class*="rounded"]:hover {
+      filter: brightness(0.93);
+    }
+  }
+
+  /* Efek tertekan saat diklik atau disentuh. */
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  a[class*="rounded"]:active {
+    transform: scale(0.98);
+    filter: brightness(0.88);
+  }
+
+  /* Tanda fokus yang jelas untuk pengguna keyboard (misalnya kasir yang memakai F9 dan Tab). */
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  [role="tab"]:focus-visible,
+  summary:focus-visible,
+  a:focus-visible {
+    outline: 2px solid #059669;
+    outline-offset: 2px;
+  }
+
+  button:disabled {
+    opacity: 0.6;
+  }
+}
