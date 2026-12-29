@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { VoidSaleButton } from "@/components/kasir/void-sale-button";
 import { PAYMENT_LABELS, SALE_STATUS_LABELS } from "@/lib/labels";
 import { formatRupiah } from "@/lib/money";
+import { formatItemName } from "@/lib/temperature";
 import { requireRole } from "@/server/auth/guard";
 import { canViewSalesHistory, listSales } from "@/server/services/sale-queries";
 import { canVoidSales } from "@/server/services/sale-service";
@@ -50,7 +51,9 @@ export default async function RiwayatTransaksiPage() {
                   </td>
                   <td className="p-3 font-mono">{s.receiptNo}</td>
                   <td className="p-3">
-                    {s.items.map((i) => `${i.product.name} x${i.quantity}`).join(", ")}
+                    {s.items
+                      .map((i) => `${formatItemName(i.product.name, i.temperature)} x${i.quantity}`)
+                      .join(", ")}
                   </td>
                   <td className="p-3 whitespace-nowrap">{formatRupiah(s.totalAmount)}</td>
                   <td className="p-3">{s.payment ? PAYMENT_LABELS[s.payment.method] : "-"}</td>

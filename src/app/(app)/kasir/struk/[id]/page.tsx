@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { PrintControls } from "@/components/kasir/print-controls";
 import { PAYMENT_LABELS } from "@/lib/labels";
 import { formatRupiah } from "@/lib/money";
+import { formatItemName } from "@/lib/temperature";
 import { requireRole } from "@/server/auth/guard";
 import { getReceipt } from "@/server/services/sale-queries";
 
@@ -43,7 +44,7 @@ export default async function StrukPage({
         <hr className="my-2 border-dashed border-black" />
         {receipt.items.map((i) => (
           <div key={i.id} className="mb-1">
-            <p>{i.name}</p>
+              <p>{formatItemName(i.name, i.temperature)}</p>
             <div className="flex justify-between">
               <span>
                 {i.quantity} x {formatRupiah(i.unitPrice)}

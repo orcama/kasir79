@@ -97,6 +97,7 @@ model Product {
   minStock     Decimal     @default(0) @db.Decimal(14, 3)
   imageUrl     String?
   isActive     Boolean     @default(true)
+  offersTemperature Boolean   @default(false)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -387,6 +388,7 @@ model SaleItem {
   unitPrice Int
   lineTotal Int
   costTotal Int
+  temperature Temperature?
 
   sale    Sale    @relation(fields: [saleId], references: [id])
   product Product @relation(fields: [productId], references: [id])
@@ -425,6 +427,11 @@ enum ExpenseCategory {
   TRANSPORT // Transportasi
   MAINTENANCE // Perawatan dan perbaikan
   OTHER // Lainnya
+}
+
+enum Temperature {
+  HOT
+  COLD
 }
 
 model OperatingExpense {

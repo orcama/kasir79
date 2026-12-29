@@ -4,9 +4,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createSaleAction } from "@/app/(app)/kasir/actions";
 import { formatRupiah } from "@/lib/money";
 import type { SaleResult } from "@/lib/sale-result";
+import { formatItemName, TEMPERATURE_LABELS, TEMPERATURES, type TemperatureName } from "@/lib/temperature";
 
-type MenuItem = { id: string; name: string; price: number; categoryName: string; maxServings: number };
-type CartLine = { productId: string; name: string; price: number; quantity: number; max: number };
+type MenuItem = {
+  id: string;
+  name: string;
+  price: number;
+  categoryName: string;
+  maxServings: number;
+  offersTemperature: boolean;
+};
+type CartLine = {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  max: number;
+  temperature: TemperatureName | null;
+};
 type Method = "CASH" | "TRANSFER" | "QRIS" | "OTHER";
 
 const METHODS: Array<{ value: Method; label: string }> = [
@@ -16,11 +31,14 @@ const METHODS: Array<{ value: Method; label: string }> = [
   { value: "OTHER", label: "Lainnya" },
 ];
 
+const lineKey = (productId: string, temperature: TemperatureName | null) => `${productId}|${temperature ?? ""}`;
+
 export function PosScreen({ menu }: { menu: MenuItem[] }) {
   const [category, setCategory] = useState("Semua");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [picking, setPicking] = useState<MenuItem | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [method, setMethod] = useState<Method>("CASH");
   const [received, setReceived] = useState("");
@@ -53,32 +71,57 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
     ),
   );
 
-  function addItem(item: MenuItem) {
+  // Stok dihitung per produk, jadi Hangat dan Dingin memakai stok yang sama.
+  const qtyOfProduct = (productId: string) =>
+    cart.filter((l) => l.productId === productId).reduce((sum, l) => sum + l.quantity, 0);
+
+  function onMenuClick(item: MenuItem) {
+    if (item.maxServings <= 0) return;
+    if (item.offersTemperature) {
+      setNotice(null);
+      setPicking(item);
+      return;
+    }
+    addItem(item, null);
+  }
+
+  function addItem(item: MenuItem, temperature: TemperatureName | null) {
     if (item.maxServings <= 0) return;
     setNotice(null);
-    const found = cart.find((l) => l.productId === item.id);
-    if (found && found.quantity >= item.maxServings) {
+    if (qtyOfProduct(item.id) >= item.maxServings) {
       setNotice(`Stok ${item.name} hanya cukup untuk ${item.maxServings} porsi.`);
       return;
     }
+    const k = lineKey(item.id, temperature);
+    const found = cart.find((l) => lineKey(l.productId, l.temperature) === k);
     setCart(
       found
-        ? cart.map((l) => (l.productId === item.id ? { ...l, quantity: l.quantity + 1 } : l))
-        : [...cart, { productId: item.id, name: item.name, price: item.price, quantity: 1, max: item.maxServings }],
+        ? cart.map((l) => (lineKey(l.productId, l.temperature) === k ? { ...l, quantity: l.quantity + 1 } : l))
+        : [
+            ...cart,
+            {
+              productId: item.id,
+              name: item.name,
+              price: item.price,
+              quantity: 1,
+              max: item.maxServings,
+              temperature,
+            },
+          ],
     );
   }
 
-  function changeQty(productId: string, delta: number) {
-    const line = cart.find((l) => l.productId === productId);
+  function changeQty(k: string, delta: number) {
+    const line = cart.find((l) => lineKey(l.productId, l.temperature) === k);
     if (!line) return;
     const next = line.quantity + delta;
     setNotice(null);
     if (next <= 0) {
-      setCart(cart.filter((l) => l.productId !== productId));
-    } else if (next > line.max) {
+      setCart(cart.filter((l) => lineKey(l.productId, l.temperature) !== k));
+    } else if (delta > 0 && qtyOfProduct(line.productId) + delta > line.max) {
       setNotice(`Stok ${line.name} hanya cukup untuk ${line.max} porsi.`);
     } else {
-      setCart(cart.map((l) => (l.productId === productId ? { ...l, quantity: next } : l)));
+      setCart(cart.map((l) => (lineKey(l.productId, l.temperature) === k ? { ...l, quantity: next } : l)));
     }
   }
 
@@ -100,7 +143,11 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
     try {
       const result = await createSaleAction({
         idempotencyKey: key,
-        items: cart.map((l) => ({ productId: l.productId, quantity: l.quantity })),
+        items: cart.map((l) => ({
+          productId: l.productId,
+          quantity: l.quantity,
+          temperature: l.temperature ?? undefined,
+        })),
         paymentMethod: method,
         amountReceived: method === "CASH" ? receivedNum : undefined,
       });
@@ -130,9 +177,12 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
       }
       if (e.key === "F9") {
         e.preventDefault();
-        if (!done && !payOpen) openPay();
+        if (!done && !payOpen && !picking) openPay();
       }
-      if (e.key === "Escape" && payOpen && !pending) setPayOpen(false);
+      if (e.key === "Escape") {
+        if (picking) setPicking(null);
+        else if (payOpen && !pending) setPayOpen(false);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -181,11 +231,16 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
               return (
                 <button
                   key={item.id}
-                  onClick={() => addItem(item)}
+                  onClick={() => onMenuClick(item)}
                   disabled={soldOut}
                   className="flex min-h-28 flex-col justify-between rounded-xl border bg-white p-4 text-left shadow-sm transition active:scale-95 enabled:hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span className="text-base font-semibold">{item.name}</span>
+                  <span className="text-base font-semibold">
+                    {item.name}
+                    {item.offersTemperature && (
+                      <span className="block text-xs font-normal text-gray-500">Hangat / Dingin</span>
+                    )}
+                  </span>
                   <span className="mt-2 flex items-center justify-between gap-2">
                     <span className="font-medium text-emerald-700">{formatRupiah(item.price)}</span>
                     {soldOut ? (
@@ -211,41 +266,52 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
           {cart.length === 0 ? (
             <p className="py-10 text-center text-gray-500">Keranjang kosong. Ketuk menu untuk menambahkan.</p>
           ) : (
-            cart.map((l) => (
-              <div key={l.productId} className="rounded-lg border p-3">
-                <div className="flex justify-between gap-2">
-                  <p className="font-medium">{l.name}</p>
-                  <p className="font-medium">{formatRupiah(l.price * l.quantity)}</p>
-                </div>
-                <div className="mt-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+            cart.map((l) => {
+              const k = lineKey(l.productId, l.temperature);
+              const fullName = formatItemName(l.name, l.temperature);
+              return (
+                <div key={k} className="rounded-lg border p-3">
+                  <div className="flex justify-between gap-2">
+                    <p className="font-medium">
+                      {l.name}
+                      {l.temperature && (
+                        <span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                          {TEMPERATURE_LABELS[l.temperature]}
+                        </span>
+                      )}
+                    </p>
+                    <p className="font-medium">{formatRupiah(l.price * l.quantity)}</p>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => changeQty(k, -1)}
+                        aria-label={`Kurangi ${fullName}`}
+                        className="h-11 w-11 rounded-lg border text-xl"
+                      >
+                        −
+                      </button>
+                      <span className="w-8 text-center font-semibold" aria-live="polite">
+                        {l.quantity}
+                      </span>
+                      <button
+                        onClick={() => changeQty(k, 1)}
+                        aria-label={`Tambah ${fullName}`}
+                        className="h-11 w-11 rounded-lg border text-xl"
+                      >
+                        +
+                      </button>
+                    </div>
                     <button
-                      onClick={() => changeQty(l.productId, -1)}
-                      aria-label={`Kurangi ${l.name}`}
-                      className="h-11 w-11 rounded-lg border text-xl"
+                      onClick={() => setCart(cart.filter((x) => lineKey(x.productId, x.temperature) !== k))}
+                      className="h-11 rounded-lg px-3 text-sm text-red-700"
                     >
-                      −
-                    </button>
-                    <span className="w-8 text-center font-semibold" aria-live="polite">
-                      {l.quantity}
-                    </span>
-                    <button
-                      onClick={() => changeQty(l.productId, 1)}
-                      aria-label={`Tambah ${l.name}`}
-                      className="h-11 w-11 rounded-lg border text-xl"
-                    >
-                      +
+                      Hapus
                     </button>
                   </div>
-                  <button
-                    onClick={() => setCart(cart.filter((x) => x.productId !== l.productId))}
-                    className="h-11 rounded-lg px-3 text-sm text-red-700"
-                  >
-                    Hapus
-                  </button>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -273,6 +339,40 @@ export function PosScreen({ menu }: { menu: MenuItem[] }) {
           )}
         </div>
       </aside>
+
+      {/* Pilih Hangat atau Dingin */}
+      {picking && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pilih Hangat atau Dingin"
+        >
+          <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6">
+            <div>
+              <h2 className="text-xl font-semibold">{picking.name}</h2>
+              <p className="text-sm text-gray-600">Pilih Hangat atau Dingin.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {TEMPERATURES.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => {
+                    addItem(picking, t);
+                    setPicking(null);
+                  }}
+                  className="h-20 rounded-xl border text-lg font-semibold"
+                >
+                  {TEMPERATURE_LABELS[t]}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setPicking(null)} className="h-12 w-full rounded-lg border">
+              Batal
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Pembayaran */}
       {payOpen && (

@@ -34,6 +34,7 @@ export function ProductEditForm({
     purchasePrice: number;
     sellingPrice: number | null;
     minStock: string;
+    offersTemperature: boolean;
   };
   categories: Option[];
   units: Option[];
@@ -178,6 +179,19 @@ export function ProductEditForm({
         Stok minimum
         <input name="minStock" inputMode="decimal" defaultValue={product.minStock} className={inputClass} />
         {err("minStock")}
+      </label>
+
+      <label className="flex items-start gap-3 text-sm font-medium">
+        <input
+          type="checkbox"
+          name="offersTemperature"
+          defaultChecked={product.offersTemperature}
+          className="mt-1 h-5 w-5"
+        />
+        <span>
+          Tawarkan pilihan Hangat atau Dingin di Kasir
+          <span className="block font-normal text-gray-600">Hanya untuk produk jadi, misalnya minuman.</span>
+        </span>
       </label>
 
       <button

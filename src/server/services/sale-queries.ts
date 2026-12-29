@@ -45,6 +45,7 @@ export async function listMenu() {
       price: p.sellingPrice ?? 0,
       categoryName: p.category?.name ?? "Lainnya",
       maxServings,
+      offersTemperature: p.offersTemperature,
     };
   });
 }
@@ -70,6 +71,7 @@ export async function getReceipt(saleId: string) {
       quantity: i.quantity,
       unitPrice: i.unitPrice,
       lineTotal: i.lineTotal,
+      temperature: i.temperature,
     })),
     payment: sale.payment
       ? {

@@ -107,6 +107,14 @@ export function ProductForm({
         {err("minStock")}
       </label>
 
+      <label className="flex items-start gap-3 text-sm font-medium">
+        <input type="checkbox" name="offersTemperature" className="mt-1 h-5 w-5" />
+        <span>
+          Tawarkan pilihan Hangat atau Dingin di Kasir
+          <span className="block font-normal text-gray-600">Hanya untuk produk jadi, misalnya minuman.</span>
+        </span>
+      </label>
+
       <button
         type="submit"
         disabled={pending}

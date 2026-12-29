@@ -38,6 +38,7 @@ export default async function UbahBarangPage({ params }: { params: Promise<{ id:
           purchasePrice: product.purchasePrice,
           sellingPrice: canSetSellingPrice ? product.sellingPrice : null,
           minStock: product.minStock.toString(),
+          offersTemperature: product.offersTemperature,
         }}
         categories={categories.map((c) => ({ id: c.id, name: c.name }))}
         units={units.map((u) => ({ id: u.id, name: u.name }))}

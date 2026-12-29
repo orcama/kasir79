@@ -46,6 +46,9 @@ export async function listFormOptions() {
 export async function createProduct(input: ProductInput, userId: string) {
   const existing = await prisma.product.findUnique({ where: { sku: input.sku } });
   if (existing) throw new ServiceError("Kode barang sudah dipakai. Gunakan kode lain.");
+  if (input.offersTemperature && input.kind !== "FINISHED_GOOD") {
+    throw new ServiceError("Pilihan Hangat atau Dingin hanya untuk produk jadi.");
+  }
 
   return prisma.$transaction(async (tx) => {
     const product = await tx.product.create({
@@ -58,6 +61,7 @@ export async function createProduct(input: ProductInput, userId: string) {
         purchasePrice: input.purchasePrice,
         sellingPrice: input.sellingPrice ?? null,
         minStock: input.minStock,
+        offersTemperature: input.offersTemperature ?? false,
       },
     });
     await tx.auditLog.create({
@@ -192,6 +196,10 @@ export async function updateProduct(
       }
     }
 
+    if (input.offersTemperature && input.kind !== "FINISHED_GOOD") {
+      throw new ServiceError("Pilihan Hangat atau Dingin hanya untuk produk jadi.");
+    }
+
     const before = {
       name: product.name,
       sku: product.sku,
@@ -201,6 +209,7 @@ export async function updateProduct(
       purchasePrice: product.purchasePrice,
       sellingPrice: product.sellingPrice,
       minStock: Number(product.minStock.toString()),
+      offersTemperature: product.offersTemperature,
     };
     const next = {
       name: input.name,
@@ -212,6 +221,7 @@ export async function updateProduct(
       // Harga jual hanya boleh diubah Pemilik; selain itu nilai lama dipertahankan.
       sellingPrice: canSetSellingPrice ? (input.sellingPrice ?? null) : product.sellingPrice,
       minStock: input.minStock,
+      offersTemperature: input.offersTemperature ?? false,
     };
 
     const keys = Object.keys(next) as Array<keyof typeof next>;

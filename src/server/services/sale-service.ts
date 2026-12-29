@@ -15,7 +15,7 @@ const WAREHOUSE_NAME = "Gudang Utama";
 
 export type SaleInput = {
   idempotencyKey: string;
-  items: Array<{ productId: string; quantity: number }>;
+  items: Array<{ productId: string; quantity: number; temperature?: "HOT" | "COLD" }>;
   paymentMethod: PaymentMethodName;
   amountReceived?: number;
   paymentNote?: string;
@@ -25,18 +25,26 @@ export async function createSale(input: SaleInput, userId: string) {
   const existing = await prisma.sale.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
   if (existing) return existing;
 
-  // Gabungkan baris produk yang sama.
-  const qtyByProduct = new Map<string, number>();
+  // Gabungkan baris yang sama (produk sama dan pilihan sama).
+  const qtyByLine = new Map<string, { productId: string; temperature: "HOT" | "COLD" | null; qty: number }>();
   for (const item of input.items) {
     if (!Number.isInteger(item.quantity) || item.quantity < 1) {
       throw new ServiceError("Jumlah produk harus bilangan bulat minimal 1.");
     }
-    qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.quantity);
+    const temperature = item.temperature ?? null;
+    const lineKey = `${item.productId}|${temperature ?? ""}`;
+    const current = qtyByLine.get(lineKey);
+    qtyByLine.set(lineKey, {
+      productId: item.productId,
+      temperature,
+      qty: (current?.qty ?? 0) + item.quantity,
+    });
   }
-  if (qtyByProduct.size === 0) throw new ServiceError("Keranjang masih kosong.");
-  for (const qty of qtyByProduct.values()) {
-    if (qty > 999) throw new ServiceError("Jumlah per produk maksimal 999.");
+  if (qtyByLine.size === 0) throw new ServiceError("Keranjang masih kosong.");
+  for (const line of qtyByLine.values()) {
+    if (line.qty > 999) throw new ServiceError("Jumlah per produk maksimal 999.");
   }
+  const productIds = [...new Set([...qtyByLine.values()].map((l) => l.productId))];
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -44,14 +52,20 @@ export async function createSale(input: SaleInput, userId: string) {
       if (!warehouse) throw new ServiceError("Gudang Utama belum dibuat. Jalankan pnpm db:seed.");
 
       const products = await tx.product.findMany({
-        where: { id: { in: [...qtyByProduct.keys()] }, isActive: true, kind: "FINISHED_GOOD" },
+        where: { id: { in: productIds }, isActive: true, kind: "FINISHED_GOOD" },
         include: { recipe: { include: { items: true } } },
       });
       const byId = new Map(products.map((p) => [p.id, p]));
 
-      const lines = [...qtyByProduct].map(([productId, qty]) => {
+      const lines = [...qtyByLine.values()].map(({ productId, temperature, qty }) => {
         const product = byId.get(productId);
         if (!product) throw new ServiceError("Ada produk yang tidak ditemukan atau sudah tidak dijual.");
+        if (product.offersTemperature && !temperature) {
+          throw new ServiceError(`Pilih Hangat atau Dingin untuk ${product.name}.`);
+        }
+        if (!product.offersTemperature && temperature) {
+          throw new ServiceError(`${product.name} tidak punya pilihan Hangat atau Dingin.`);
+        }
         if (product.sellingPrice === null) {
           throw new ServiceError(`${product.name} belum punya harga jual.`);
         }
@@ -63,6 +77,7 @@ export async function createSale(input: SaleInput, userId: string) {
         const direct = fromRecipe.length === 0;
         return {
           product,
+          temperature,
           qty,
           price: product.sellingPrice,
           direct,
@@ -138,6 +153,7 @@ export async function createSale(input: SaleInput, userId: string) {
           items: {
             create: lines.map((l) => ({
               productId: l.product.id,
+              temperature: l.temperature,
               quantity: l.qty,
               unitPrice: l.price,
               lineTotal: l.price * l.qty,

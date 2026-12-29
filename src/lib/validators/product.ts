@@ -38,6 +38,11 @@ export const productSchema = z.object({
   minStock: z.coerce
     .number("Masukkan angka")
     .min(0, "Stok minimum tidak boleh negatif"),
+  // Kotak centang HTML: ada nilainya ("on") jika dicentang, tidak terkirim jika tidak.
+  offersTemperature: z
+    .string()
+    .transform((v) => v === "on" || v === "true")
+    .optional(),
 });
 
 export type ProductInput = z.infer<typeof productSchema>;

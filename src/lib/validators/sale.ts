@@ -7,6 +7,7 @@ export const saleSchema = z.object({
       z.object({
         productId: z.string().min(1, "Produk tidak valid"),
         quantity: z.number("Jumlah tidak valid").int("Jumlah harus bilangan bulat").min(1).max(999),
+        temperature: z.enum(["HOT", "COLD"], "Pilihan tidak valid").optional(),
       }),
     )
     .min(1, "Keranjang masih kosong")
