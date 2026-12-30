@@ -133,6 +133,35 @@ function SalesTab({ data, per }: { data: Awaited<ReturnType<typeof getSalesRepor
         </Section>
       </div>
 
+      <Section title="Produk terlaris per kategori">
+        {data.topByCategory.length === 0 ? (
+          <Empty text="Belum ada penjualan." />
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {data.topByCategory.map((c) => (
+              <div key={c.category}>
+                <h3 className="mb-2 flex items-baseline justify-between border-b pb-2 font-semibold">
+                  <span>{c.category}</span>
+                  <span className="text-sm font-normal text-gray-500">{c.totalQuantity} porsi</span>
+                </h3>
+                <ol className="space-y-2 text-sm">
+                  {c.products.map((p, i) => (
+                    <li key={p.productId} className="flex items-center justify-between gap-3">
+                      <span>
+                        {i + 1}. {p.name}
+                      </span>
+                      <span className="text-right">
+                        {p.quantity} porsi · {formatRupiah(p.revenue)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+
       <p className="text-sm text-gray-600">
         Transaksi dibatalkan pada periode ini: {data.voidedCount} ({formatRupiah(data.voidedAmount)}). Tidak
         dihitung dalam pendapatan di atas.

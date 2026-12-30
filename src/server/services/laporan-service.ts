@@ -24,7 +24,7 @@ export async function getSalesReport(from: string, to: string, per: Period) {
   const range = rangeOf(from, to);
   const completed = { status: "COMPLETED" as const, createdAt: range };
 
-  const [agg, voided, cost, byMethod, topGroups, raw] = await Promise.all([
+  const [agg, voided, cost, byMethod, topGroups, soldGroups, raw] = await Promise.all([
     prisma.sale.aggregate({ where: completed, _sum: { totalAmount: true }, _count: { _all: true } }),
     prisma.sale.aggregate({
       where: { status: "VOIDED", createdAt: range },
@@ -45,6 +45,12 @@ export async function getSalesReport(from: string, to: string, per: Period) {
       orderBy: { _sum: { lineTotal: "desc" } },
       take: 10,
     }),
+    // Semua produk yang terjual, untuk pengelompokan per kategori.
+    prisma.saleItem.groupBy({
+      by: ["productId"],
+      where: { sale: completed },
+      _sum: { quantity: true, lineTotal: true },
+    }),
     // createdAt disimpan UTC tanpa zona waktu: baca sebagai UTC dulu, baru ubah ke WIB.
     prisma.$queryRaw<RawRow[]>`
       SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS period,
@@ -57,8 +63,42 @@ export async function getSalesReport(from: string, to: string, per: Period) {
       GROUP BY 1 ORDER BY 1`,
   ]);
 
-  const names = await prisma.product.findMany({ where: { id: { in: topGroups.map((g) => g.productId) } } });
-  const nameById = new Map(names.map((p) => [p.id, p.name]));
+  const products = await prisma.product.findMany({
+    where: { id: { in: soldGroups.map((g) => g.productId) } },
+    include: { category: true },
+  });
+  const nameById = new Map(products.map((p) => [p.id, p.name]));
+  const productById = new Map(products.map((p) => [p.id, p]));
+
+  // Produk terlaris per kategori: urut jumlah porsi, lalu pendapatan, lalu nama.
+  const UNCATEGORIZED = "Tanpa kategori";
+  const byCategory = new Map<
+    string,
+    Array<{ productId: string; name: string; quantity: number; revenue: number }>
+  >();
+  for (const g of soldGroups) {
+    const p = productById.get(g.productId);
+    const key = p?.category?.name ?? UNCATEGORIZED;
+    const list = byCategory.get(key) ?? [];
+    list.push({
+      productId: g.productId,
+      name: p?.name ?? "-",
+      quantity: g._sum.quantity ?? 0,
+      revenue: g._sum.lineTotal ?? 0,
+    });
+    byCategory.set(key, list);
+  }
+  const topByCategory = [...byCategory]
+    .map(([category, list]) => ({
+      category,
+      totalQuantity: list.reduce((sum, p) => sum + p.quantity, 0),
+      products: [...list]
+        .sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue || a.name.localeCompare(b.name, "id"))
+        .slice(0, 5),
+    }))
+    .sort((a, b) =>
+      a.category === UNCATEGORIZED ? 1 : b.category === UNCATEGORIZED ? -1 : a.category.localeCompare(b.category, "id"),
+    );
 
   const revenue = agg._sum.totalAmount ?? 0;
   const count = agg._count._all;
@@ -83,6 +123,7 @@ export async function getSalesReport(from: string, to: string, per: Period) {
       revenue: g._sum.lineTotal ?? 0,
       profit: (g._sum.lineTotal ?? 0) - (g._sum.costTotal ?? 0),
     })),
+    topByCategory,
     series: groupSeries(buildDailySeries(rows, to, daysBetween(from, to)), per),
   };
 }
