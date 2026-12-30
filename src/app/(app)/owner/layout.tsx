@@ -2,33 +2,24 @@ import Link from "next/link";
 import { ROLE_LABELS } from "@/lib/labels";
 import { signOut } from "@/server/auth/auth";
 import { requireRole } from "@/server/auth/guard";
+import { NavLink } from "@/components/layout/nav-link";
 
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
   const user = await requireRole("OWNER");
 
   return (
     <div className="flex min-h-screen bg-gray-50 text-gray-900">
-      <aside className="w-56 shrink-0 border-r bg-white p-4">
+      <aside className="sticky top-0 h-screen w-56 shrink-0 overflow-y-auto border-r bg-white p-4">
         <p className="mb-6 text-lg font-semibold">Pemilik</p>
         <nav className="space-y-1">
-          <Link href="/owner" className="block rounded px-3 py-3 hover:bg-gray-100">
+          <NavLink href="/owner" exact>
             Dashboard
-          </Link>
-          <Link href="/owner/laporan" className="block rounded px-3 py-3 hover:bg-gray-100">
-            Laporan
-          </Link>
-          <Link href="/owner/biaya" className="block rounded px-3 py-3 hover:bg-gray-100">
-            Biaya
-          </Link>
-          <Link href="/owner/pengguna" className="block rounded px-3 py-3 hover:bg-gray-100">
-            Pengguna
-          </Link>
-          <Link href="/gudang" className="block rounded px-3 py-3 hover:bg-gray-100">
-            Area Gudang
-          </Link>
-          <Link href="/kasir" className="block rounded px-3 py-3 hover:bg-gray-100">
-            Area Kasir
-          </Link>
+          </NavLink>
+          <NavLink href="/owner/laporan">Laporan</NavLink>
+          <NavLink href="/owner/biaya">Biaya</NavLink>
+          <NavLink href="/owner/pengguna">Pengguna</NavLink>
+          <NavLink href="/gudang">Area Gudang</NavLink>
+          <NavLink href="/kasir">Area Kasir</NavLink>
         </nav>
       </aside>
       <div className="min-w-0 flex-1">
